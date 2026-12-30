@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CS2 Demo 2D 复盘</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23ffb454'/%3E%3Ctext x='32' y='41' font-family='Segoe UI,Arial' font-size='22' font-weight='900' text-anchor='middle' fill='%23171006'%3ECS2%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<div class="app-shell">
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark">CS2</div>
+      <div>
+        <h1>Demo 2D 复盘</h1>
+        <p>本机版 · 只读解析 · 地图态势回放</p>
+      </div>
+    </div>
+    <nav class="top-nav" aria-label="主导航">
+      <a class="nav-link is-active" href="/">2D 复盘</a>
+      <a class="nav-link" href="/library">职业素材库</a>
+    </nav>
+    <div class="topbar-right">
+      <span class="chip chip-live">2D MVP</span>
+      <span class="chip">本地运行</span>
+    </div>
+  </header>
+
+  <main>
+    <section id="uploadPanel" class="panel upload-panel">
+      <div class="panel-head">
+        <div>
+          <h2>导入你的比赛 demo</h2>
+          <p class="muted">上传完美平台 / GOTV 导出的 <code>.dem</code> 或 <code>.zip</code>（内含 <code>.dem</code>），先看看 2D 地图态势。</p>
+        </div>
+        <span class="step-tag">STEP 01</span>
+      </div>
+
+      <div id="uploadError" class="alert alert-error hidden" role="alert"></div>
+
+      <div id="dropZone" class="dropzone" tabindex="0" role="button" aria-label="选择或拖入 demo 文件或 zip 压缩包">
+        <input id="fileInput" type="file" accept=".dem,.zip" hidden>
+        <div class="drop-icon">↥</div>
+        <div class="drop-title">拖入 .dem / .zip 文件，或点击选择</div>
+        <div class="drop-hint">当前上限 {{ max_upload_mb }} MB · 支持 .dem / .zip · 支持地图：{{ supported_maps }}</div>
+      </div>
+
+      <div id="fileCard" class="file-card hidden">
+        <div class="file-main">
+          <span class="file-dot"></span>
+          <div>
+            <div id="fileName" class="file-name"></div>
+            <div id="fileMeta" class="file-meta"></div>
+          </div>
+        </div>
+        <button id="changeFileBtn" class="btn btn-ghost" type="button">重新选择</button>
+      </div>
+
+      <div id="probeNote" class="probe-note hidden"></div>
+
+      <div class="feature-block">
+        <div class="block-title">解析范围</div>
+        <div class="feature-grid">
+          <label class="feature-item feature-primary">
+            <input type="checkbox" id="featMap2d" checked disabled>
+            <span class="feature-check"></span>
+            <span class="feature-text">
+              <strong>2D 地图态势</strong>
+              <small>位置 · 朝向 · 开火 · 投掷物 · C4 · 5v5 HUD</small>
+            </span>
+            <span class="feature-badge">本次启用</span>
+          </label>
+          <label class="feature-item is-disabled">
+            <input type="checkbox" disabled>
+            <span class="feature-check"></span>
+            <span class="feature-text">
+              <strong>玩家语音</strong>
+              <small>demo 已包含语音包，解码与播放后续支持</small>
+            </span>
+            <span class="feature-badge badge-muted">后续</span>
+          </label>
+          <label class="feature-item is-disabled">
+            <input type="checkbox" disabled>
+            <span class="feature-check"></span>
+            <span class="feature-text">
+              <strong>第一人称 / 3D</strong>
+              <small>需要渲染视角，第一版不做</small>
+            </span>
+            <span class="feature-badge badge-muted">后续</span>
+          </label>
+        </div>
+      </div>
+
+      <div class="upload-actions">
+        <button id="analyzeBtn" class="btn btn-primary" type="button" disabled>
+          <span class="btn-spinner hidden" id="analyzeSpinner"></span>
+          <span id="analyzeBtnText">开始解析</span>
+        </button>
+        <a class="btn btn-ghost" href="/library">导入职业素材</a>
+        <span id="uploadStatus" class="muted small"></span>
+      </div>
+    </section>
+
+    <section id="viewerPanel" class="viewer hidden">
+      <div class="viewer-head">
+        <div class="demo-pill">
+          <span class="file-dot"></span>
+          <div>
+            <div id="viewerFile" class="file-name"></div>
+            <div id="viewerMeta" class="file-meta"></div>
+          </div>
+        </div>
+        <div class="viewer-actions">
+          <button id="resetBtn" class="btn btn-ghost" type="button">换一个 demo</button>
+        </div>
+      </div>
+
+      <div id="viewerError" class="alert alert-error hidden" role="alert"></div>
+
+      <div class="viewer-layout">
+        <section class="map-column card">
+          <div class="hud-board" id="hudBoard">
+            <div class="hud-head">
+              <span class="hud-title">5v5 对局信息</span>
+              <span id="hudC4" class="hud-c4">C4 --</span>
+            </div>
+            <div class="hud-team-row">
+              <div class="hud-team-side ct">
+                <span>CT</span>
+                <b id="hudCtAlive">5/5</b>
+              </div>
+              <div id="hudCtRow" class="hud-player-grid"></div>
+            </div>
+            <div class="hud-team-row">
+              <div class="hud-team-side t">
+                <span>T</span>
+                <b id="hudTAlive">5/5</b>
+              </div>
+              <div id="hudTRow" class="hud-player-grid"></div>
+            </div>
+          </div>
+
+          <div class="map-toolbar">
+            <div class="map-status">
+              <span class="live-dot"></span>
+              <span id="mapRoundLabel">第 1 回合</span>
+              <span class="sep">/</span>
+              <span id="mapWinnerLabel" class="muted"></span>
+            </div>
+            <div class="map-toggles">
+              <label class="toggle"><input type="checkbox" id="toggleTrails" checked><span>轨迹</span></label>
+              <label class="toggle"><input type="checkbox" id="toggleNames" checked><span>名字</span></label>
+              <label class="toggle"><input type="checkbox" id="toggleAim" checked><span>朝向</span></label>
+              <label class="toggle"><input type="checkbox" id="toggleFires" checked><span>开火</span></label>
+              <label class="toggle"><input type="checkbox" id="toggleUtility" checked><span>道具</span></label>
+              <label class="toggle"><input type="checkbox" id="toggleEvents" checked><span>事件</span></label>
+            </div>
+          </div>
+
+          <div class="canvas-wrap" id="canvasWrap">
+            <canvas id="mapCanvas" width="1024" height="1024" aria-label="2D 地图态势"></canvas>
+            <div id="canvasLoading" class="canvas-loading hidden">
+              <span class="spinner"></span>
+              <span>加载回合数据...</span>
+            </div>
+            <div id="canvasEmpty" class="canvas-empty hidden">当前回合没有可显示的数据</div>
+          </div>
+
+          <div class="map-footer">
+            <div class="legend">
+              <span><i class="legend-dot ct"></i>CT</span>
+              <span><i class="legend-dot t"></i>T</span>
+              <span><i class="legend-x"></i>击杀</span>
+              <span><i class="legend-diamond plant"></i>C4</span>
+              <span><i class="legend-dash"></i>开火</span>
+              <span><i class="legend-smoke"></i>道具</span>
+            </div>
+            <div id="roundDurationLabel" class="muted small"></div>
+          </div>
+        </section>
+
+        <aside class="side-column">
+          <section class="card control-card">
+            <div class="control-head">
+              <div>
+                <div class="eyebrow">ROUND</div>
+                <select id="roundSelect" class="round-select" aria-label="选择回合"></select>
+              </div>
+              <div class="time-readout">
+                <span id="timeCurrent">00:00</span>
+                <span class="muted">/</span>
+                <span id="timeTotal" class="muted">00:00</span>
+              </div>
+            </div>
+
+            <div class="timeline">
+              <div id="timelineMarkers" class="timeline-markers"></div>
+              <input id="timeline" type="range" min="0" max="1" step="0.01" value="0" aria-label="回放时间轴">
+            </div>
+
+            <div class="playback-row">
+              <button id="playBtn" class="btn btn-primary btn-play" type="button">
+                <span id="playIcon">▶</span>
+                <span id="playText">播放</span>
+              </button>
+              <button id="restartBtn" class="btn btn-ghost" type="button">回到开头</button>
+              <select id="speedSelect" class="speed-select" aria-label="播放速度">
+                <option value="0.5">0.5x</option>
+                <option value="1" selected>1x</option>
+                <option value="2">2x</option>
+                <option value="4">4x</option>
+              </select>
+            </div>
+
+            <div class="stats-row">
+              <div><span class="stat-label">回合时长</span><strong id="statDuration">--</strong></div>
+              <div><span class="stat-label">事件</span><strong id="statEvents">--</strong></div>
+              <div><span class="stat-label">玩家</span><strong id="statPlayers">--</strong></div>
+            </div>
+          </section>
+
+          <section class="card loss-card hidden" id="lossBonusCard">
+            <div class="card-head">
+              <h3>战败补偿</h3>
+              <span class="muted small">每人金额</span>
+            </div>
+            <div class="loss-row team-ct" id="lossCtRow">
+              <span class="loss-team">CT</span>
+              <span class="loss-pips" id="lossCtPips" aria-hidden="true"></span>
+              <span class="loss-text" id="lossCtText">--</span>
+            </div>
+            <div class="loss-row team-t" id="lossTRow">
+              <span class="loss-team">T</span>
+              <span class="loss-pips" id="lossTPips" aria-hidden="true"></span>
+              <span class="loss-text" id="lossTText">--</span>
+            </div>
+            <div class="loss-hint" id="lossHint">回放时随回合进度更新：回合进行中显示预测，回合结束后显示实际。</div>
+          </section>
+
+          <section class="card filter-card">
+            <div class="card-head">
+              <h3>轨迹玩家</h3>
+              <div class="filter-head-actions">
+                <span id="filterCount" class="muted small">10/10</span>
+                <button id="filterAllBtn" class="link-btn" type="button">全选</button>
+              </div>
+            </div>
+            <div id="playerFilter" class="player-filter"></div>
+            <div class="filter-hint">点击玩家单独查看其轨迹；继续点击可多选；未选中玩家的轨迹会隐藏。</div>
+          </section>
+
+          <section class="card events-card">
+            <div class="card-head">
+              <h3>回合事件</h3>
+              <span class="muted small">点击可跳转</span>
+            </div>
+            <div id="eventList" class="event-list"></div>
+          </section>
+        </aside>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <span>本机运行 · 原始 demo 不会被修改 · 个人解析保存在 <code>app/data/</code>，职业素材保存在 <code>library/</code></span>
+  </footer>
+</div>
+<script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>

@@ -1,0 +1,32 @@
+.tools/
+.venv/
+__pycache__/
+*.py[cod]
+*.log
+*.pid
+
+# 本地 demo / 压缩包 / 素材库，绝不提交
+samples/
+PRO_gamedemo/
+library/
+app/data/
+*.dem
+*.zip
+*.rar
+*.7z
+*.tar.gz
+
+# 视频与临时截图
+*.mp4
+*.webm
+*.mkv
+app/lib_*.png
+app/loss_*.png
+app/feature_*.png
+app/focus_*.png
+app/viewer_*.png
+app/debug_*.png
+app/upload_page.png
+app/test_*.json
+app/last_*.json
+.edge-profile*/

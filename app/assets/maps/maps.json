@@ -1,0 +1,12 @@
+{
+  "de_dust2": {
+    "name": "de_dust2",
+    "display_name": "Dust II",
+    "pos_x": -2476,
+    "pos_y": 3239,
+    "scale": 4.4,
+    "threshold_z": 0,
+    "radar_size": 1024,
+    "radar_file": "de_dust2.png"
+  }
+}
